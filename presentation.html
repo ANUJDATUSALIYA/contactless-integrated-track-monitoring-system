@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ITMS – Indian Railways Presentation</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #0a0f1e;
+    color: #fff;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ── Slide Container ── */
+  .slideshow {
+    width: 100%; height: 100%;
+    position: relative;
+  }
+
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding: 60px;
+    opacity: 0;
+    transform: translateX(60px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+    pointer-events: none;
+  }
+  .slide.active {
+    opacity: 1; transform: translateX(0);
+    pointer-events: all;
+  }
+  .slide.exit-left {
+    opacity: 0; transform: translateX(-60px);
+  }
+
+  /* ── Navigation ── */
+  .nav {
+    position: fixed; bottom: 30px; left: 50%;
+    transform: translateX(-50%);
+    display: flex; gap: 16px; align-items: center;
+    z-index: 100;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 50px;
+    padding: 10px 24px;
+  }
+  .nav button {
+    background: none; border: none; color: #fff;
+    font-size: 20px; cursor: pointer; padding: 4px 10px;
+    border-radius: 8px; transition: background 0.2s;
+  }
+  .nav button:hover { background: rgba(255,255,255,0.15); }
+  .nav .counter { font-size: 14px; color: #aaa; min-width: 60px; text-align:center; }
+
+  .dots {
+    position: fixed; bottom: 90px; left: 50%;
+    transform: translateX(-50%);
+    display: flex; gap: 8px;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(255,255,255,0.3);
+    transition: all 0.3s;
+    cursor: pointer;
+  }
+  .dot.active { background: #FF671F; transform: scale(1.4); }
+
+  /* ── Slide 1 — Title ── */
+  .slide-title {
+    background: radial-gradient(ellipse at 30% 50%, #1a2a4a 0%, #0a0f1e 70%);
+    text-align: center;
+  }
+  .tricolor-bar {
+    height: 5px; width: 200px;
+    background: linear-gradient(to right, #FF671F 33%, #fff 33% 66%, #046A38 66%);
+    border-radius: 3px; margin: 20px auto;
+  }
+  .slide-title h1 {
+    font-size: 3rem; font-weight: 800; letter-spacing: -1px;
+    background: linear-gradient(135deg, #FF671F, #fff, #046A38);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    line-height: 1.1; margin-bottom: 10px;
+  }
+  .slide-title .subtitle {
+    font-size: 1.2rem; color: #94a3b8; margin-top: 10px;
+  }
+  .slide-title .badge {
+    display: inline-block; margin-top: 30px;
+    background: rgba(255,103,31,0.15);
+    border: 1px solid #FF671F;
+    color: #FF671F; padding: 6px 20px;
+    border-radius: 20px; font-size: 0.85rem; font-weight: 600;
+  }
+  .logo-row { display: flex; gap: 30px; align-items: center; margin-top: 30px; }
+  .logo-box {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 10px; padding: 8px 20px;
+    font-size: 0.8rem; color: #94a3b8; font-weight: 600;
+  }
+
+  /* ── Section headers ── */
+  .section-tag {
+    font-size: 0.75rem; letter-spacing: 3px; text-transform: uppercase;
+    color: #FF671F; font-weight: 700; margin-bottom: 10px;
+  }
+  h2 { font-size: 2rem; font-weight: 800; margin-bottom: 8px; line-height: 1.2; }
+  .sub { font-size: 1rem; color: #94a3b8; margin-bottom: 30px; }
+
+  /* ── Cards ── */
+  .cards {
+    display: grid; gap: 16px; width: 100%;
+  }
+  .cards-2 { grid-template-columns: 1fr 1fr; }
+  .cards-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .cards-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+
+  .card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px; padding: 24px;
+  }
+  .card.red { border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.07); }
+  .card.orange { border-color: rgba(255,103,31,0.4); background: rgba(255,103,31,0.07); }
+  .card.green { border-color: rgba(4,106,56,0.4); background: rgba(4,106,56,0.1); }
+  .card.blue { border-color: rgba(59,130,246,0.4); background: rgba(59,130,246,0.07); }
+
+  .card-icon { font-size: 2rem; margin-bottom: 10px; }
+  .card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+  .card p { font-size: 0.85rem; color: #94a3b8; line-height: 1.5; }
+  .card .stat { font-size: 1.5rem; font-weight: 800; color: #FF671F; }
+
+  /* ── Problem slide ── */
+  .problem-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%;
+  }
+  .prob-item {
+    display: flex; gap: 14px; align-items: flex-start;
+    background: rgba(239,68,68,0.06);
+    border: 1px solid rgba(239,68,68,0.2);
+    border-radius: 12px; padding: 18px;
+  }
+  .prob-icon { font-size: 1.8rem; flex-shrink: 0; }
+  .prob-item h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 4px; }
+  .prob-item p { font-size: 0.8rem; color: #94a3b8; }
+
+  /* ── Comparison Table ── */
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    background: rgba(255,255,255,0.08);
+    padding: 12px 16px; text-align: left;
+    font-size: 0.85rem; color: #94a3b8; font-weight: 600;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  td {
+    padding: 12px 16px;
+    font-size: 0.9rem;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  tr:last-child td { border-bottom: none; }
+  .tag {
+    display: inline-block; padding: 2px 10px;
+    border-radius: 20px; font-size: 0.75rem; font-weight: 700;
+  }
+  .tag.green { background: rgba(4,106,56,0.3); color: #34d399; border: 1px solid #046A38; }
+  .tag.red   { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+
+  /* ── Sensor Flow ── */
+  .flow {
+    display: flex; align-items: center; gap: 10px;
+    flex-wrap: wrap; justify-content: center;
+    width: 100%;
+  }
+  .flow-box {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 12px; padding: 14px 20px;
+    text-align: center; min-width: 110px;
+  }
+  .flow-box .ficon { font-size: 1.6rem; }
+  .flow-box .flabel { font-size: 0.75rem; color: #94a3b8; margin-top: 4px; }
+  .flow-arrow { font-size: 1.4rem; color: #FF671F; }
+
+  /* ── AI Models ── */
+  .ai-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%;
+  }
+  .ai-card {
+    border-radius: 14px; padding: 20px;
+    display: flex; gap: 14px; align-items: flex-start;
+  }
+  .ai-card:nth-child(1) { background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.3); }
+  .ai-card:nth-child(2) { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); }
+  .ai-card:nth-child(3) { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); }
+  .ai-card:nth-child(4) { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); }
+  .ai-card .aicon { font-size: 2rem; }
+  .ai-card h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 4px; }
+  .ai-card p { font-size: 0.8rem; color: #94a3b8; line-height: 1.4; }
+  .ai-card .atag {
+    display: inline-block; margin-top: 6px;
+    font-size: 0.7rem; padding: 2px 8px;
+    border-radius: 10px; font-weight: 700;
+    background: rgba(255,255,255,0.1); color: #e2e8f0;
+  }
+
+  /* ── Results slide ── */
+  .result-row {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+    width: 100%;
+  }
+  .res-card {
+    border-radius: 16px; padding: 24px 16px; text-align: center;
+  }
+  .res-card:nth-child(1) { background: linear-gradient(135deg, #1e3a5f, #0f2b4a); border: 1px solid #3b82f6; }
+  .res-card:nth-child(2) { background: linear-gradient(135deg, #1e3a2a, #0f2b1a); border: 1px solid #22c55e; }
+  .res-card:nth-child(3) { background: linear-gradient(135deg, #3a1e0f, #2b1a0f); border: 1px solid #FF671F; }
+  .res-card:nth-child(4) { background: linear-gradient(135deg, #2a1e3a, #1a0f2b); border: 1px solid #a855f7; }
+  .res-card .rval { font-size: 2.2rem; font-weight: 900; }
+  .res-card:nth-child(1) .rval { color: #60a5fa; }
+  .res-card:nth-child(2) .rval { color: #4ade80; }
+  .res-card:nth-child(3) .rval { color: #FF671F; }
+  .res-card:nth-child(4) .rval { color: #c084fc; }
+  .res-card .rlabel { font-size: 0.8rem; color: #94a3b8; margin-top: 6px; line-height: 1.4; }
+
+  /* ── Dashboard slide ── */
+  .tab-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; width: 100%;
+  }
+  .tab-card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 18px;
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .tab-card .tnum {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: rgba(255,103,31,0.2);
+    color: #FF671F; font-size: 0.75rem; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .tab-card h3 { font-size: 0.85rem; font-weight: 700; margin-bottom: 3px; }
+  .tab-card p { font-size: 0.75rem; color: #94a3b8; }
+
+  /* ── Thank You / Final slide ── */
+  .slide-final { background: radial-gradient(ellipse at 70% 50%, #1a2a1a 0%, #0a0f1e 70%); text-align: center; }
+  .slide-final h1 { font-size: 2.8rem; font-weight: 900; }
+  .slide-final .big-stat {
+    font-size: 1.1rem; color: #94a3b8; margin-top: 10px; margin-bottom: 30px;
+  }
+  .pill-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 20px; }
+  .pill {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 30px; padding: 8px 20px;
+    font-size: 0.85rem; color: #e2e8f0;
+  }
+
+  /* ── Keyboard hint ── */
+  .kbd-hint {
+    position: fixed; top: 20px; right: 24px;
+    font-size: 0.72rem; color: rgba(255,255,255,0.3);
+  }
+</style>
+</head>
+<body>
+
+<div class="slideshow" id="ss">
+
+  <!-- ── SLIDE 1: Title ── -->
+  <div class="slide slide-title active" data-index="0">
+    <div class="tricolor-bar"></div>
+    <div class="section-tag">IEEE Research Project — 2024</div>
+    <h1>Contactless ITMS<br/>for Indian Railways</h1>
+    <p class="subtitle">Integrated Track Monitoring System powered by AI & Sensor Fusion</p>
+    <div class="tricolor-bar"></div>
+    <div class="logo-row">
+      <div class="logo-box">🚆 Indian Railways</div>
+      <div class="logo-box">🤖 AI / ML</div>
+      <div class="logo-box">📡 Real-Time IoT</div>
+      <div class="logo-box">📊 Predictive Analytics</div>
+    </div>
+    <div class="badge">Presented by — ITMS Research Team</div>
+  </div>
+
+  <!-- ── SLIDE 2: Problem ── -->
+  <div class="slide" data-index="1">
+    <div class="section-tag">The Problem</div>
+    <h2>🔴 Why Current Track Inspection Fails</h2>
+    <p class="sub">India has 68,000 km of track — inspected using decades-old methods</p>
+    <div class="problem-grid">
+      <div class="prob-item">
+        <div class="prob-icon">🚶</div>
+        <div>
+          <h3>Keyman Walking Inspection</h3>
+          <p>Only <strong>5 km/day</strong> covered. Human fatigue causes <strong>12–15% miss rate</strong>. Defects discovered after <strong>11–18 days</strong>.</p>
+        </div>
+      </div>
+      <div class="prob-item">
+        <div class="prob-icon">🚂</div>
+        <div>
+          <h3>Track Recording Car (TRC)</h3>
+          <p>Only <strong>120 cars</strong> for 68,000 km. Visits every <strong>2–3 months</strong>. Stops all other trains. Contact sensors wear out.</p>
+        </div>
+      </div>
+      <div class="prob-item">
+        <div class="prob-icon">⏳</div>
+        <div>
+          <h3>Too Slow to React</h3>
+          <p>A small crack grows into a dangerous break in days. By the time it's found — it's already a <strong>derailment risk</strong>.</p>
+        </div>
+      </div>
+      <div class="prob-item">
+        <div class="prob-icon">🚫</div>
+        <div>
+          <h3>No Prediction — Only Reaction</h3>
+          <p>Current systems only report what already broke. <strong>No forecasting</strong>, no early warning, no data-driven planning.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SLIDE 3: Solution Overview ── -->
+  <div class="slide" data-index="2">
+    <div class="section-tag">Our Solution</div>
+    <h2>✅ Contactless ITMS — Smart Monitoring</h2>
+    <p class="sub">Sensors mounted on regular running trains — no special inspection trips needed</p>
+    <div class="cards cards-3">
+      <div class="card green">
+        <div class="card-icon">🚆</div>
+        <h3>Runs on Existing Trains</h3>
+        <p>Sensors attached to in-service trains like Vande Bharat. Zero additional traffic disruption.</p>
+      </div>
+      <div class="card blue">
+        <div class="card-icon">📷</div>
+        <h3>5 Sensor Types</h3>
+        <p>Line-scan camera, LiDAR, thermal, laser profilometer & MEMS accelerometer — all contactless.</p>
+      </div>
+      <div class="card orange">
+        <div class="card-icon">🤖</div>
+        <h3>AI in 45 ms</h3>
+        <p>NVIDIA Jetson processes each frame in 45 milliseconds at 160 km/h train speed.</p>
+      </div>
+      <div class="card green">
+        <div class="card-icon">📡</div>
+        <h3>Live Data Streaming</h3>
+        <p>Readings sent via 5G/OPGW fiber to control room in real-time.</p>
+      </div>
+      <div class="card blue">
+        <div class="card-icon">⚡</div>
+        <h3>0.8-Hour Alert</h3>
+        <p>From defect formation to engineer notification in under 1 hour (was 18 days).</p>
+      </div>
+      <div class="card orange">
+        <div class="card-icon">📈</div>
+        <h3>24-Month Forecast</h3>
+        <p>LSTM neural network predicts track degradation 2 years ahead for planned maintenance.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SLIDE 4: Sensor Flow ── -->
+  <div class="slide" data-index="3">
+    <div class="section-tag">How It Works</div>
+    <h2>📡 End-to-End Data Pipeline</h2>
+    <p class="sub">From rail to real-time dashboard — in under 1 second</p>
+    <div class="flow">
+      <div class="flow-box"><div class="ficon">🚆</div><div class="flabel">Train on Track</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box"><div class="ficon">📷</div><div class="flabel">5 Sensors Capture</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box"><div class="ficon">🧠</div><div class="flabel">AI on Jetson GPU<br/><small style="color:#FF671F">45ms</small></div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box"><div class="ficon">📡</div><div class="flabel">5G / Fiber<br/>Transmit</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box"><div class="ficon">🖥️</div><div class="flabel">Central Server<br/>Classify</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box"><div class="ficon">🚨</div><div class="flabel">Alert &<br/>Work Order</div></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box"><div class="ficon">👷</div><div class="flabel">Engineer<br/>Takes Action</div></div>
+    </div>
+    <div style="margin-top:30px; display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr; gap:14px; width:100%;">
+      <div class="card"><div class="card-icon">📸</div><h3>Line-Scan Camera</h3><p>Surface cracks, missing fasteners, broken sleepers</p></div>
+      <div class="card"><div class="card-icon">🔴</div><h3>LiDAR</h3><p>Rail profile shape & gauge width — ±0.1 mm accuracy</p></div>
+      <div class="card"><div class="card-icon">🌡️</div><h3>Thermal Camera</h3><p>Rail temperature — alert if &gt; 50°C (buckling risk)</p></div>
+      <div class="card"><div class="card-icon">📐</div><h3>Laser Profilometer</h3><p>Cross-section rail wear & head check depth</p></div>
+      <div class="card"><div class="card-icon">📳</div><h3>MEMS Accelerometer</h3><p>Bogie vibration in g-RMS — detects rough track spots</p></div>
+    </div>
+  </div>
+
+  <!-- ── SLIDE 5: AI Models ── -->
+  <div class="slide" data-index="4">
+    <div class="section-tag">Artificial Intelligence</div>
+    <h2>🤖 4 AI Models Working Together</h2>
+    <p class="sub">Each model handles a different job — together they give complete track intelligence</p>
+    <div class="ai-grid">
+      <div class="ai-card">
+        <div class="aicon">👁️</div>
+        <div>
+          <h3>Computer Vision (CNN)</h3>
+          <p>Looks at 4096-pixel camera images and draws bounding boxes around defects — cracks, missing bolts, broken sleepers.</p>
+          <span class="atag">⚡ 45ms per frame</span>
+        </div>
+      </div>
+      <div class="ai-card">
+        <div class="aicon">🌳</div>
+        <div>
+          <h3>Random Forest Classifier</h3>
+          <p>120 decision trees vote on 5 sensor values to grade each 100m segment as: Normal / Watch / Alert / Critical.</p>
+          <span class="atag">🎯 98.2% Accuracy</span>
+        </div>
+      </div>
+      <div class="ai-card">
+        <div class="aicon">📈</div>
+        <div>
+          <h3>LSTM Forecaster</h3>
+          <p>Looks at 90 days of past track readings and predicts what the track will look like 24 months from now.</p>
+          <span class="atag">📅 24-Month Horizon</span>
+        </div>
+      </div>
+      <div class="ai-card">
+        <div class="aicon">🎯</div>
+        <div>
+          <h3>K-Means Clustering</h3>
+          <p>Groups all track sections into 3 risk clusters — Low, Medium, High — for maintenance planning blocks.</p>
+          <span class="atag">🗂️ 3 Risk Groups</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SLIDE 6: Comparison ── -->
+  <div class="slide" data-index="5">
+    <div class="section-tag">Performance Comparison</div>
+    <h2>📊 ITMS vs Old Methods</h2>
+    <p class="sub">Head-to-head comparison across all key performance metrics</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>🚶 Keyman (Manual)</th>
+          <th>🚂 Track Recording Car</th>
+          <th>🤖 ITMS (Ours)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Detection Time</strong></td>
+          <td><span class="tag red">11–18 Days</span></td>
+          <td><span class="tag red">3–5 Days</span></td>
+          <td><span class="tag green">0.8 Hours ✅</span></td>
+        </tr>
+        <tr>
+          <td><strong>Network Coverage</strong></td>
+          <td><span class="tag red">5 km / day</span></td>
+          <td><span class="tag red">Every 2–3 Months</span></td>
+          <td><span class="tag green">Daily Full Network ✅</span></td>
+        </tr>
+        <tr>
+          <td><strong>Accuracy</strong></td>
+          <td><span class="tag red">~85%</span></td>
+          <td><span class="tag red">~93%</span></td>
+          <td><span class="tag green">98.2% ✅</span></td>
+        </tr>
+        <tr>
+          <td><strong>Traffic Disruption</strong></td>
+          <td>None</td>
+          <td><span class="tag red">Yes — Stops Trains</span></td>
+          <td><span class="tag green">None ✅</span></td>
+        </tr>
+        <tr>
+          <td><strong>Sensor Wear</strong></td>
+          <td>None</td>
+          <td><span class="tag red">High (Contact)</span></td>
+          <td><span class="tag green">Zero (Contactless) ✅</span></td>
+        </tr>
+        <tr>
+          <td><strong>Prediction</strong></td>
+          <td><span class="tag red">❌ None</span></td>
+          <td><span class="tag red">❌ None</span></td>
+          <td><span class="tag green">✅ 24 Months Ahead</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ── SLIDE 7: Dashboard ── -->
+  <div class="slide" data-index="6">
+    <div class="section-tag">Web Dashboard</div>
+    <h2>🖥️ ITMS Live Dashboard — 6 Modules</h2>
+    <p class="sub">Built with React + Node.js — real-time WebSocket data streaming</p>
+    <div class="tab-grid">
+      <div class="tab-card">
+        <div class="tnum">1</div>
+        <div>
+          <h3>Live Telemetry & GIS Map</h3>
+          <p>Real-time gauge, twist, temp, vibration readings + interactive Leaflet map with colored markers</p>
+        </div>
+      </div>
+      <div class="tab-card">
+        <div class="tnum">2</div>
+        <div>
+          <h3>Sensor Fusion & CV Detection</h3>
+          <p>Line-scan camera feed with AI bounding boxes, LiDAR 3D view, thermal overlay</p>
+        </div>
+      </div>
+      <div class="tab-card">
+        <div class="tnum">3</div>
+        <div>
+          <h3>Random Forest Classifier</h3>
+          <p>Segment grading table (Normal / Watch / Alert / Critical) with what-if sandbox</p>
+        </div>
+      </div>
+      <div class="tab-card">
+        <div class="tnum">4</div>
+        <div>
+          <h3>LSTM Degradation & Analytics</h3>
+          <p>24-month forecast chart, detection delay comparison, K-Means cluster view</p>
+        </div>
+      </div>
+      <div class="tab-card">
+        <div class="tnum">5</div>
+        <div>
+          <h3>Work Orders & Engineer Portal</h3>
+          <p>Auto-generated tickets, engineer override UI, Open → Repair → Closed lifecycle</p>
+        </div>
+      </div>
+      <div class="tab-card">
+        <div class="tnum">6</div>
+        <div>
+          <h3>Executive Slide Deck</h3>
+          <p>14-slide PowerPoint viewer built into the dashboard — download as .pptx</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SLIDE 8: Results ── -->
+  <div class="slide" data-index="7">
+    <div class="section-tag">Impact & Results</div>
+    <h2>📈 By the Numbers</h2>
+    <p class="sub">What ITMS achieves when deployed across the Indian Railways network</p>
+    <div class="result-row">
+      <div class="res-card">
+        <div class="rval">0.8 hrs</div>
+        <div class="rlabel">Detection Time<br/><small style="opacity:0.6">(was 11–18 days)</small></div>
+      </div>
+      <div class="res-card">
+        <div class="rval">98.2%</div>
+        <div class="rlabel">AI Accuracy<br/><small style="opacity:0.6">F1-score 0.979</small></div>
+      </div>
+      <div class="res-card">
+        <div class="rval">₹4,200 Cr</div>
+        <div class="rlabel">Annual Savings<br/><small style="opacity:0.6">Avoided repair costs</small></div>
+      </div>
+      <div class="res-card">
+        <div class="rval">-85.3%</div>
+        <div class="rlabel">Derailment Risk<br/><small style="opacity:0.6">vs baseline</small></div>
+      </div>
+    </div>
+    <div style="margin-top: 24px; display:grid; grid-template-columns: 1fr 1fr 1fr; gap:14px; width:100%;">
+      <div class="card">
+        <div class="card-icon">🌐</div>
+        <h3>Full Network Daily</h3>
+        <p>All 68,000 km monitored every day — not once every 3 months</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">⚡</div>
+        <h3>45 ms Latency</h3>
+        <p>AI processes each camera frame in 45 milliseconds at 160 km/h</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">💡</div>
+        <h3>ROI in 14 Months</h3>
+        <p>System pays for itself in under 14 months from avoided emergency repairs</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SLIDE 9: Thank You ── -->
+  <div class="slide slide-final" data-index="8">
+    <div class="tricolor-bar"></div>
+    <div class="section-tag">Conclusion</div>
+    <h1>🚆 Safer Railways.<br/>Smarter Monitoring.</h1>
+    <p class="big-stat">From <strong style="color:#ef4444">18 days</strong> to detect a defect → to <strong style="color:#4ade80">0.8 hours</strong></p>
+    <div class="tricolor-bar"></div>
+    <div class="pill-row">
+      <div class="pill">📷 5 Contactless Sensors</div>
+      <div class="pill">🤖 4 AI Models</div>
+      <div class="pill">🌐 68,000 km Coverage</div>
+      <div class="pill">⚡ 98.2% Accuracy</div>
+      <div class="pill">💰 ₹4,200 Cr Saved</div>
+      <div class="pill">🛡️ -85.3% Derailment Risk</div>
+    </div>
+    <p style="margin-top: 40px; color: #94a3b8; font-size: 0.9rem;">
+      Contactless ITMS for Indian Railways — IEEE Research, 2024<br/>
+      Dashboard: <strong style="color:#FF671F">http://localhost:5000</strong>
+    </p>
+  </div>
+
+</div><!-- /slideshow -->
+
+<!-- Navigation -->
+<div class="dots" id="dots"></div>
+<div class="nav">
+  <button id="prev" onclick="changeSlide(-1)">◀</button>
+  <span class="counter" id="counter">1 / 9</span>
+  <button id="next" onclick="changeSlide(1)">▶</button>
+</div>
+<div class="kbd-hint">← → Arrow keys to navigate</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const dotsEl = document.getElementById('dots');
+  const counter = document.getElementById('counter');
+  let current = 0;
+
+  // Build dots
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.onclick = () => goTo(i);
+    dotsEl.appendChild(d);
+  });
+
+  function goTo(n) {
+    slides[current].classList.remove('active');
+    slides[current].classList.add('exit-left');
+    setTimeout(() => slides[current].classList.remove('exit-left'), 500);
+    current = (n + slides.length) % slides.length;
+    slides[current].classList.add('active');
+    document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === current));
+    counter.textContent = (current + 1) + ' / ' + slides.length;
+  }
+
+  function changeSlide(dir) { goTo(current + dir); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') changeSlide(1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   changeSlide(-1);
+  });
+</script>
+</body>
+</html>
