@@ -4,6 +4,22 @@ import { defectLibrary } from './data/defectLibrary.js';
 import { classifySegmentRF } from './aiModels.js';
 import { addWorkOrder } from './data/workOrders.js';
 
+function calculateBearing(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const toDeg = (rad) => (rad * 180) / Math.PI;
+  const dLng = toRad(lng2 - lng1);
+  const y = Math.sin(dLng) * Math.cos(toRad(lat2));
+  const x =
+    Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLng);
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+function getCompassDirection(deg) {
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  return dirs[Math.round(deg / 45) % 8];
+}
+
 export class TrainInspectionSimulator {
   constructor() {
     this.segments = JSON.parse(JSON.stringify(initialTrackSegments));
@@ -15,6 +31,8 @@ export class TrainInspectionSimulator {
     this.trainSpeed = 124; // km/h
     this.speedMultiplier = 1;
     this.isPaused = false;
+    this.odometerKm = 142.35;
+    this.gpsTrail = [];
 
     // Active injected anomaly
     this.activeAnomaly = null;
@@ -30,6 +48,21 @@ export class TrainInspectionSimulator {
       latitude: 27.8974,
       longitude: 78.0880,
       speedKmH: 124.0,
+      gps: {
+        lat: 27.8974,
+        lng: 78.0880,
+        altitudeM: 214.5,
+        headingDeg: 132,
+        compassDir: 'SE',
+        satellites: 17,
+        navicSats: 6,
+        gpsSats: 11,
+        fixType: 'RTK-GPS (NavIC+GPS)',
+        hdop: 0.72,
+        accuracyM: 0.03,
+        odometerKm: 142.35,
+        trail: []
+      },
       gaugeDev: 2.1,
       twist: 3.0,
       temp: 41.2,
@@ -103,6 +136,7 @@ export class TrainInspectionSimulator {
       this.activeCorridorId = corridorId;
       this.activeCorridor = found;
       this.routeProgress = 0.05;
+      this.gpsTrail = [];
       this.broadcast({
         type: "CORRIDOR_CHANGED",
         corridorId: this.activeCorridorId,
@@ -228,6 +262,25 @@ export class TrainInspectionSimulator {
       }
     }
 
+    // Compute GNSS / GPS telemetry
+    const headingDeg = Math.round(calculateBearing(wp1.lat, wp1.lng, wp2.lat, wp2.lng));
+    const compassDir = getCompassDirection(headingDeg);
+    const baseAlt = this.activeCorridorId === 'bhor_ghat' ? 540 : this.activeCorridorId === 'wdfc_corridor' ? 230 : 195;
+    const altitudeM = Number((baseAlt + Math.sin(this.routeProgress * Math.PI * 4) * 38 + (Math.random() * 0.6 - 0.3)).toFixed(1));
+    const navicSats = 5 + Math.floor(Math.random() * 3); // 5-7 NavIC satellites
+    const gpsSats = 10 + Math.floor(Math.random() * 4);  // 10-13 GPS satellites
+    const satellites = navicSats + gpsSats;
+    const hdop = Number((0.65 + Math.random() * 0.25).toFixed(2));
+    const accuracyM = Number((0.02 + Math.random() * 0.03).toFixed(3));
+    this.odometerKm = Number((this.odometerKm + (speed / 3600) * this.speedMultiplier).toFixed(3));
+
+    const latRounded = Number(currentLat.toFixed(6));
+    const lngRounded = Number(currentLng.toFixed(6));
+    this.gpsTrail.push([latRounded, lngRounded]);
+    if (this.gpsTrail.length > 45) {
+      this.gpsTrail.shift();
+    }
+
     // Run Random Forest classifier on streaming telemetry
     const aiResult = classifySegmentRF({ gaugeDev, twist, temp, vib, speed });
 
@@ -245,6 +298,21 @@ export class TrainInspectionSimulator {
       latitude: Number(currentLat.toFixed(5)),
       longitude: Number(currentLng.toFixed(5)),
       speedKmH: Number(speed.toFixed(1)),
+      gps: {
+        lat: latRounded,
+        lng: lngRounded,
+        altitudeM,
+        headingDeg,
+        compassDir,
+        satellites,
+        navicSats,
+        gpsSats,
+        fixType: 'RTK-GPS (NavIC+GPS)',
+        hdop,
+        accuracyM,
+        odometerKm: this.odometerKm,
+        trail: [...this.gpsTrail]
+      },
       gaugeDev: Number(gaugeDev.toFixed(2)),
       twist: Number(twist.toFixed(2)),
       temp: Number(temp.toFixed(1)),

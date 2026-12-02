@@ -1,8 +1,35 @@
-import React, { useEffect, useMemo } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
+import React, { useEffect, useMemo, useState } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, Circle, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { useITMS } from '../context/ITMSContext';
-import { Train, AlertCircle, Wrench, ChevronRight } from 'lucide-react';
+import { Train, AlertCircle, ChevronRight, Satellite, Navigation, Crosshair, LocateFixed, Compass } from 'lucide-react';
+
+// Haversine distance in km between two GPS points
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function createUserGpsIcon() {
+  return L.divIcon({
+    className: 'custom-user-gps-marker',
+    html: `
+      <div style="position: relative; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;">
+        <div style="position: absolute; inset: 0; border-radius: 50%; background: rgba(16, 185, 129, 0.3); border: 2px solid #10b981; animation: ping-slow 2s infinite;"></div>
+        <div style="width: 12px; height: 12px; border-radius: 50%; background: #10b981; border: 2px solid #ffffff; box-shadow: 0 0 10px #10b981;"></div>
+      </div>
+    `,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    popupAnchor: [0, -14]
+  });
+}
 
 // Custom Marker Generator
 function createSegmentIcon(status, id) {
@@ -90,14 +117,14 @@ function createTrainIcon() {
   });
 }
 
-// Controller to smoothly pan map when corridor changes
-function MapCameraController({ center, zoom }) {
+// Controller to smoothly pan map when following train or corridor changes
+function MapCameraController({ center, zoom, follow }) {
   const map = useMap();
   useEffect(() => {
-    if (center && center[0] && center[1]) {
+    if (follow && center && center[0] && center[1]) {
       map.setView(center, zoom, { animate: true });
     }
-  }, [center, zoom, map]);
+  }, [center, zoom, follow, map]);
   return null;
 }
 
@@ -110,6 +137,10 @@ export default function TrackMap() {
     setSelectedSegment,
     setActiveTab 
   } = useITMS();
+
+  const [followTrain, setFollowTrain] = useState(true);
+  const [userGps, setUserGps] = useState(null);
+  const [gpsStatusMsg, setGpsStatusMsg] = useState('');
 
   const activeCorridor = useMemo(() => {
     return corridors.find(c => c.id === activeCorridorId) || corridors[0];
@@ -129,6 +160,10 @@ export default function TrackMap() {
     return [27.8974, 78.0880];
   }, [telemetry]);
 
+  const gpsTrail = useMemo(() => {
+    return telemetry?.gps?.trail || [];
+  }, [telemetry]);
+
   // Map initial center
   const mapCenter = useMemo(() => {
     if (activeCorridor && activeCorridor.path && activeCorridor.path.length > 0) {
@@ -139,6 +174,56 @@ export default function TrackMap() {
   }, [activeCorridor]);
 
   const trainIcon = useMemo(() => createTrainIcon(), []);
+  const userGpsIcon = useMemo(() => createUserGpsIcon(), []);
+
+  const gpsData = telemetry?.gps || {
+    lat: telemetry?.latitude || 27.8974,
+    lng: telemetry?.longitude || 78.0880,
+    altitudeM: 214.5,
+    headingDeg: 132,
+    compassDir: 'SE',
+    satellites: 17,
+    navicSats: 6,
+    gpsSats: 11,
+    fixType: 'RTK-GPS (NavIC+GPS)',
+    hdop: 0.72,
+    accuracyM: 0.03,
+    odometerKm: 142.35
+  };
+
+  const handleLocateMe = () => {
+    if (userGps) {
+      setUserGps(null);
+      setGpsStatusMsg('');
+      return;
+    }
+    if (!navigator.geolocation) {
+      setGpsStatusMsg('Geolocation not supported by browser');
+      return;
+    }
+    setGpsStatusMsg('Acquiring device GPS...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserGps({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy
+        });
+        setFollowTrain(false);
+        setGpsStatusMsg('');
+      },
+      (err) => {
+        setGpsStatusMsg(err.message || 'GPS permission denied');
+        setTimeout(() => setGpsStatusMsg(''), 4000);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  const distanceToTrainKm = useMemo(() => {
+    if (!userGps) return null;
+    return haversineKm(userGps.lat, userGps.lng, trainPosition[0], trainPosition[1]).toFixed(1);
+  }, [userGps, trainPosition]);
 
   return (
     <div className="bg-[#0b172a] border border-[#1b3152] rounded-xl overflow-hidden shadow-2xl relative">
@@ -147,14 +232,42 @@ export default function TrackMap() {
         <div className="flex items-center gap-2">
           <span className="font-mono font-bold text-white uppercase flex items-center gap-1.5">
             <span className="inline-block w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse"></span>
-            GIS Track Alignment & Telemetry Map
+            GIS Track Alignment & GPS Map
           </span>
           <span className="text-slate-400 font-mono hidden sm:inline">|</span>
           <span className="text-cyan-300 font-mono hidden sm:inline">{activeCorridor?.name}</span>
         </div>
 
-        {/* Legend */}
-        <div className="flex items-center gap-3 font-mono text-[11px]">
+        {/* GPS Controls & Legend */}
+        <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px]">
+          <button
+            onClick={() => setFollowTrain(f => !f)}
+            className={`flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
+              followTrain
+                ? 'bg-blue-500/20 border-blue-500/50 text-blue-300'
+                : 'bg-slate-800/70 border-slate-700 text-slate-400 hover:text-white'
+            }`}
+            title="Auto-pan map to follow train GPS"
+          >
+            <Crosshair className="w-3 h-3" />
+            <span>{followTrain ? 'GPS Lock: ON' : 'GPS Lock: OFF'}</span>
+          </button>
+
+          <button
+            onClick={handleLocateMe}
+            className={`flex items-center gap-1 px-2 py-1 rounded border transition-colors ${
+              userGps
+                ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
+                : 'bg-slate-800/70 border-slate-700 text-slate-300 hover:border-emerald-500/40'
+            }`}
+            title="Show my device GPS location on the map"
+          >
+            <LocateFixed className="w-3 h-3" />
+            <span>{userGps ? 'My GPS: ON' : 'My Device GPS'}</span>
+          </button>
+
+          <span className="hidden md:inline text-slate-600">|</span>
+
           <span className="flex items-center gap-1 text-emerald-400">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Normal
           </span>
@@ -171,14 +284,24 @@ export default function TrackMap() {
       </div>
 
       {/* Leaflet Map Canvas */}
-      <div className="h-[460px] w-full relative z-10">
+      <div className="h-[420px] w-full relative z-10">
+        {gpsStatusMsg && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[500] bg-[#0b172a]/95 border border-cyan-500/40 text-cyan-300 text-[11px] font-mono px-3 py-1.5 rounded-full shadow-lg">
+            {gpsStatusMsg}
+          </div>
+        )}
+
         <MapContainer
           center={mapCenter}
           zoom={6}
-          scrollWheelZoom={false}
+          scrollWheelZoom={true}
           className="h-full w-full"
         >
-          <MapCameraController center={trainPosition} zoom={7} />
+          <MapCameraController
+            center={userGps && !followTrain ? [userGps.lat, userGps.lng] : trainPosition}
+            zoom={7}
+            follow={followTrain || Boolean(userGps)}
+          />
 
           {/* CartoDB Dark Matter tiles */}
           <TileLayer
@@ -197,6 +320,38 @@ export default function TrackMap() {
                 dashArray: '8, 8'
               }}
             />
+          )}
+
+          {/* Live Train GPS Breadcrumb Trail */}
+          {gpsTrail.length > 1 && (
+            <Polyline
+              positions={gpsTrail}
+              pathOptions={{
+                color: '#22d3ee',
+                weight: 4,
+                opacity: 0.95
+              }}
+            />
+          )}
+
+          {/* User Device GPS Marker */}
+          {userGps && (
+            <>
+              <Circle
+                center={[userGps.lat, userGps.lng]}
+                radius={Math.min(userGps.accuracy || 50, 5000)}
+                pathOptions={{ color: '#10b981', fillColor: '#10b981', fillOpacity: 0.15, weight: 1 }}
+              />
+              <Marker position={[userGps.lat, userGps.lng]} icon={userGpsIcon}>
+                <Popup>
+                  <div className="text-xs font-mono space-y-1">
+                    <div className="font-bold text-emerald-400">Your Device GPS</div>
+                    <div className="text-slate-300">{userGps.lat.toFixed(5)}°, {userGps.lng.toFixed(5)}°</div>
+                    <div className="text-cyan-300">Distance to Train: {distanceToTrainKm} km</div>
+                  </div>
+                </Popup>
+              </Marker>
+            </>
           )}
 
           {/* Table I Segment Markers */}
@@ -298,6 +453,55 @@ export default function TrackMap() {
             </Popup>
           </Marker>
         </MapContainer>
+      </div>
+
+      {/* Live GNSS / GPS Telemetry HUD Footer */}
+      <div className="px-3.5 py-2.5 bg-[#07101f] border-t border-[#1b3152] grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-[11px] font-mono">
+        <div className="flex flex-col">
+          <span className="text-[9px] text-slate-500 uppercase flex items-center gap-1">
+            <Satellite className="w-3 h-3 text-cyan-400" /> GNSS Fix
+          </span>
+          <span className="text-emerald-400 font-semibold truncate">{gpsData.fixType}</span>
+        </div>
+
+        <div className="flex flex-col">
+          <span className="text-[9px] text-slate-500 uppercase">Latitude / Longitude</span>
+          <span className="text-white font-semibold">
+            {Number(gpsData.lat).toFixed(5)}°N, {Number(gpsData.lng).toFixed(5)}°E
+          </span>
+        </div>
+
+        <div className="flex flex-col">
+          <span className="text-[9px] text-slate-500 uppercase flex items-center gap-1">
+            <Compass className="w-3 h-3 text-blue-400" /> Heading & Speed
+          </span>
+          <span className="text-cyan-300 font-semibold">
+            {gpsData.headingDeg}° {gpsData.compassDir} • {telemetry.speedKmH} km/h
+          </span>
+        </div>
+
+        <div className="flex flex-col">
+          <span className="text-[9px] text-slate-500 uppercase">Chainage / Alt</span>
+          <span className="text-amber-300 font-semibold">
+            {telemetry.kmPost} • {gpsData.altitudeM}m
+          </span>
+        </div>
+
+        <div className="flex flex-col">
+          <span className="text-[9px] text-slate-500 uppercase">Satellites / Accuracy</span>
+          <span className="text-slate-200 font-semibold">
+            {gpsData.satellites} Sats (NavIC:{gpsData.navicSats}) • ±{gpsData.accuracyM}m
+          </span>
+        </div>
+
+        <div className="flex flex-col">
+          <span className="text-[9px] text-slate-500 uppercase flex items-center gap-1">
+            <Navigation className="w-3 h-3 text-emerald-400" /> {userGps ? 'Dist to Train' : 'Session Odometer'}
+          </span>
+          <span className="text-white font-semibold">
+            {userGps ? `${distanceToTrainKm} km away` : `${gpsData.odometerKm} km (HDOP ${gpsData.hdop})`}
+          </span>
+        </div>
       </div>
     </div>
   );
