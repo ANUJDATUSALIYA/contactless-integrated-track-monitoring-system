@@ -141,6 +141,7 @@ export default function TrackMap() {
   const [followTrain, setFollowTrain] = useState(true);
   const [userGps, setUserGps] = useState(null);
   const [gpsStatusMsg, setGpsStatusMsg] = useState('');
+  const [mapStyle, setMapStyle] = useState('street'); // 'street' | 'satellite'
 
   const activeCorridor = useMemo(() => {
     return corridors.find(c => c.id === activeCorridorId) || corridors[0];
@@ -266,6 +267,14 @@ export default function TrackMap() {
             <span>{userGps ? 'My GPS: ON' : 'My Device GPS'}</span>
           </button>
 
+          <button
+            onClick={() => setMapStyle(s => s === 'street' ? 'satellite' : 'street')}
+            className="flex items-center gap-1 px-2 py-1 rounded border bg-slate-800/70 border-slate-700 text-slate-300 hover:text-white transition-colors"
+            title="Switch between Street Map and Satellite Imagery"
+          >
+            <span>{mapStyle === 'street' ? '🗺️ Street' : '🛰️ Satellite'}</span>
+          </button>
+
           <span className="hidden md:inline text-slate-600">|</span>
 
           <span className="flex items-center gap-1 text-emerald-400">
@@ -303,11 +312,20 @@ export default function TrackMap() {
             follow={followTrain || Boolean(userGps)}
           />
 
-          {/* CartoDB Dark Matter tiles */}
-          <TileLayer
-            attribution='&copy; <a href="https://carto.com/">CARTO</a> &copy; OpenStreetMap'
-            url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager_labels_under/{z}/{x}/{y}{r}.png"
-          />
+          {/* Free, No-API-Key Map Tiles (OpenStreetMap / Esri World Imagery) */}
+          {mapStyle === 'satellite' ? (
+            <TileLayer
+              key="satellite"
+              attribution='Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
+              url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+            />
+          ) : (
+            <TileLayer
+              key="street"
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+          )}
 
           {/* Corridor Track Alignment Polyline */}
           {polylinePositions.length > 0 && (
